@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>时间胶囊日历</title>
+  <style>
+    :root{
+      --bg:#0b0d12;
+      --card:#121622;
+      --card2:#0f1320;
+      --text:#e9edf7;
+      --muted:#a9b0c3;
+      --line:rgba(255,255,255,.08);
+      --accent:#ffd34d; /* 💛 */
+      --danger:#ff5a6a;
+      --ok:#46e6a6;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+      --tap: rgba(255,255,255,.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", Arial;
+      background: radial-gradient(1200px 800px at 30% -10%, rgba(255,211,77,.18), transparent 60%),
+                  radial-gradient(900px 700px at 110% 10%, rgba(70,230,166,.12), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+      padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom) 14px;
+    }
+    .app{
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 10px 0 28px;
+    }
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 10px 8px 12px;
+    }
+    .title{
+      display:flex; flex-direction:column; gap:2px;
+    }
+    h1{
+      font-size: 18px;
+      margin:0;
+      letter-spacing:.2px;
+    }
+    .sub{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pillbar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end}
+    button, .btn{
+      appearance:none;
+      border:1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      color:var(--text);
+      border-radius: 999px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height:1;
+      cursor:pointer;
+      box-shadow: none;
+      transition: transform .06s ease;
+    }
+    button:active{transform: scale(.98); background: var(--tap);}
+    .btn-accent{
+      border-color: rgba(255,211,77,.45);
+      background: linear-gradient(180deg, rgba(255,211,77,.22), rgba(255,255,255,.03));
+    }
+    .btn-ghost{background: transparent}
+    .gridWrap{
+      background: rgba(255,255,255,.03);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .calHead{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding: 12px 12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border-bottom:1px solid var(--line);
+    }
+    .monthLabel{
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing:.3px;
+      display:flex; align-items:center; gap:8px;
+    }
+    .todayTag{
+      font-size: 12px;
+      color: #1b1b1b;
+      background: var(--accent);
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .navBtns{display:flex; gap:8px;}
+    .dow{
+      display:grid;
+      grid-template-columns: repeat(7, 1fr);
+      padding: 10px 12px 6px;
+      gap:8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .dow div{ text-align:center; }
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap:8px;
+      padding: 8px 12px 12px;
+    }
+    .day{
+      position:relative;
+      aspect-ratio: 1 / 1.12;
+      border-radius: 14px;
+      border:1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      padding: 8px 8px;
+      overflow:hidden;
+      cursor:pointer;
+    }
+    .day:active{background: var(--tap);}
+    .day.muted{
+      opacity:.5;
+    }
+    .num{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .day.today{
+      border-color: rgba(255,211,77,.55);
+      box-shadow: 0 0 0 1px rgba(255,211,77,.15) inset;
+    }
+    .capsDots{
+      position:absolute;
+      left:8px;
+      bottom:8px;
+      display:flex;
+      gap:4px;
+      flex-wrap:wrap;
+      width: calc(100% - 16px);
+    }
+    .dot{
+      width:8px; height:8px;
+      border-radius:999px;
+      background: rgba(255,255,255,.25);
+      border:1px solid rgba(255,255,255,.15);
+    }
+    .dot.open{ background: var(--ok); border-color: rgba(70,230,166,.4); }
+    .dot.lock{ background: rgba(255,211,77,.4); border-color: rgba(255,211,77,.35); }
+    .dot.pastlock{ background: rgba(255,90,106,.45); border-color: rgba(255,90,106,.35); }
+
+    .panel{
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: var(--radius);
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      box-shadow: var(--shadow);
+    }
+    .panel h2{margin:0 0 10px; font-size: 14px; color: var(--muted); font-weight:650;}
+    .list{
+      display:flex; flex-direction:column; gap:10px;
+    }
+    .item{
+      border:1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+    }
+    .row{
+      display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    }
+    .itemTitle{
+      font-weight:700;
+      font-size: 14px;
+      display:flex; align-items:center; gap:8px;
+    }
+    .badge{
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border:1px solid var(--line);
+      color: var(--muted);
+      white-space:nowrap;
+    }
+    .badge.open{ color:#0a2a1b; background: rgba(70,230,166,.9); border-color: rgba(70,230,166,.5);}
+    .badge.lock{ color:#2a1c06; background: rgba(255,211,77,.95); border-color: rgba(255,211,77,.55);}
+    .badge.pastlock{ color:#2a0810; background: rgba(255,90,106,.92); border-color: rgba(255,90,106,.5);}
+    .meta{
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      display:flex; gap:10px; flex-wrap:wrap;
+    }
+    .msg{
+      margin-top: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .actions{
+      margin-top: 10px;
+      display:flex; gap:8px; flex-wrap:wrap;
+    }
+    .danger{
+      border-color: rgba(255,90,106,.35);
+      color: rgba(255,90,106,.95);
+      background: rgba(255,90,106,.10);
+    }
+
+    /* Modal */
+    .backdrop{
+      position: fixed; inset:0;
+      background: rgba(0,0,0,.55);
+      display:none;
+      align-items:flex-end;
+      justify-content:center;
+      padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px);
+      z-index: 50;
+    }
+    .backdrop.show{display:flex;}
+    .sheet{
+      width:min(520px, 100%);
+      background: rgba(18,22,34,.98);
+      border:1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .sheetHead{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+    }
+    .sheetTitle{font-weight:800; font-size: 15px;}
+    .sheetBody{padding: 12px 14px 14px;}
+    label{font-size: 12px; color: var(--muted);}
+    input, textarea, select{
+      width:100%;
+      margin-top: 6px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      outline: none;
+      font-size: 14px;
+    }
+    textarea{min-height: 110px; resize: vertical;}
+    .two{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .sheetFoot{
+      padding: 12px 14px 14px;
+      border-top: 1px solid var(--line);
+      display:flex;
+      gap:10px;
+      justify-content:flex-end;
+      background: rgba(255,255,255,.02);
+    }
+    .hint{
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+    .empty{
+      color: var(--muted);
+      font-size: 13px;
+      padding: 12px;
+      border:1px dashed var(--line);
+      border-radius: 14px;
+      background: rgba(255,255,255,.02);
+    }
+    .tiny{
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 8px 12px;
+    }
+    a{color: var(--accent); text-decoration:none}
+  </style>
+</head>
+
+<body>
+  <div class="app" id="app">
+    <header>
+      <div class="title">
+        <h1>时间胶囊日历 💛</h1>
+        <div class="sub">把想留给未来的你，藏进某一天。</div>
+      </div>
+      <div class="pillbar">
+        <button class="btn-accent" id="btnNew">+ 新建胶囊</button>
+        <button class="btn-ghost" id="btnExport">导出</button>
+        <button class="btn-ghost" id="btnImport">导入</button>
+      </div>
+    </header>
+
+    <div class="gridWrap">
+      <div class="calHead">
+        <div class="monthLabel">
+          <span id="monthLabel">2026年2月</span>
+          <span class="todayTag" id="todayTag" style="display:none;">今天</span>
+        </div>
+        <div class="navBtns">
+          <button id="prev">‹</button>
+          <button id="today">今</button>
+          <button id="next">›</button>
+        </div>
+      </div>
+      <div class="dow">
+        <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="tiny">提示：点某一天可以查看/新建该日胶囊。胶囊默认保存在本机浏览器（localStorage）。</div>
+    </div>
+
+    <div class="panel">
+      <h2 id="panelTitle">本月胶囊</h2>
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet Modal -->
+  <div class="backdrop" id="backdrop" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheetHead">
+        <div class="sheetTitle" id="sheetTitle">新建胶囊</div>
+        <button id="closeSheet" class="btn-ghost">关闭</button>
+      </div>
+      <div class="sheetBody">
+        <div class="two">
+          <div>
+            <label>打开日期（到这天才解锁）</label>
+            <input type="date" id="openDate" />
+          </div>
+          <div>
+            <label>显示在日历上的小表情</label>
+            <input type="text" id="emoji" placeholder="💛 / 😽 / 🦊" maxlength="4" />
+          </div>
+        </div>
+
+        <label>标题</label>
+        <input type="text" id="title" placeholder="写给未来的自己…" maxlength="60" />
+
+        <label>内容</label>
+        <textarea id="content" placeholder="把话写进时间里。可以是祝福、愿望、提醒、或者一段很私密的小记录…"></textarea>
+
+        <div class="two">
+          <div>
+            <label>是否允许提前查看（不建议）</label>
+            <select id="preview">
+              <option value="no" selected>不允许（锁住）</option>
+              <option value="yes">允许（提前可读）</option>
+            </select>
+          </div>
+          <div>
+            <label>标签（可选）</label>
+            <input type="text" id="tags" placeholder="例如：成长/旅行/爱/工作" maxlength="40" />
+          </div>
+        </div>
+
+        <div class="hint" id="hint">
+          锁住的胶囊会显示为黄色点点；到期会变成绿色点点并可打开。你也可以导出备份，换手机后再导入。
+        </div>
+      </div>
+      <div class="sheetFoot">
+        <button id="btnDelete" class="danger" style="display:none;">删除</button>
+        <button id="btnSave" class="btn-accent">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" accept="application/json" style="display:none;" />
+
+  <script>
+    // --- Storage ---
+    const KEY = "timeCapsuleCalendar_v1";
+    /** @type {{capsules: Capsule[]}} */
+    let store = loadStore();
+
+    function loadStore(){
+      try{
+        const raw = localStorage.getItem(KEY);
+        if(!raw) return {capsules: []};
+        const data = JSON.parse(raw);
+        if(!data || !Array.isArray(data.capsules)) return {capsules: []};
+        return data;
+      }catch{
+        return {capsules: []};
+      }
+    }
+    function saveStore(){
+      localStorage.setItem(KEY, JSON.stringify(store));
+    }
+
+    // --- Types ---
+    /**
+     * @typedef Capsule
+     * @property {string} id
+     * @property {string} title
+     * @property {string} content
+     * @property {string} openDateISO  // YYYY-MM-DD
+     * @property {string} emoji
+     * @property {string} tags
+     * @property {"yes"|"no"} preview
+     * @property {number} createdAt
+     * @property {number} updatedAt
+     */
+
+    // --- Date utils ---
+    const pad = (n)=> String(n).padStart(2,"0");
+    function toISODate(d){
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    }
+    function parseISODate(iso){
+      const [y,m,dd] = iso.split("-").map(Number);
+      return new Date(y, m-1, dd);
+    }
+    function sameDay(a,b){
+      return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+    }
+
+    // --- State ---
+    let viewDate = new Date(); // current month view
+    const today = () => new Date();
+    let selectedDay = null; // Date
+    let editingId = null;
+
+    // --- Elements ---
+    const gridEl = document.getElementById("grid");
+    const monthLabelEl = document.getElementById("monthLabel");
+    const todayTagEl = document.getElementById("todayTag");
+    const listEl = document.getElementById("list");
+    const panelTitleEl = document.getElementById("panelTitle");
+
+    const backdrop = document.getElementById("backdrop");
+    const sheetTitle = document.getElementById("sheetTitle");
+    const closeSheet = document.getElementById("closeSheet");
+
+    const inpOpenDate = document.getElementById("openDate");
+    const inpEmoji = document.getElementById("emoji");
+    const inpTitle = document.getElementById("title");
+    const inpContent = document.getElementById("content");
+    const inpPreview = document.getElementById("preview");
+    const inpTags = document.getElementById("tags");
+
+    const btnNew = document.getElementById("btnNew");
+    const btnSave = document.getElementById("btnSave");
+    const btnDelete = document.getElementById("btnDelete");
+    const btnExport = document.getElementById("btnExport");
+    const btnImport = document.getElementById("btnImport");
+    const fileInput = document.getElementById("fileInput");
+
+    // --- Helpers ---
+    function uid(){
+      return Math.random().toString(16).slice(2) + "-" + Date.now().toString(16);
+    }
+    function startOfMonth(d){
+      return new Date(d.getFullYear(), d.getMonth(), 1);
+    }
+    function endOfMonth(d){
+      return new Date(d.getFullYear(), d.getMonth()+1, 0);
+    }
+    function dayOfWeekMonFirst(d){
+      // JS: Sun=0...Sat=6; We want Mon=0...Sun=6
+      const js = d.getDay();
+      return (js + 6) % 7;
+    }
+    function fmtMonth(d){
+      return `${d.getFullYear()}年${d.getMonth()+1}月`;
+    }
+    function fmtDateCN(iso){
+      const d = parseISODate(iso);
+      return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+    }
+    function isOpen(c){
+      const nowISO = toISODate(today());
+      if(c.preview === "yes") return true;
+      return nowISO >= c.openDateISO;
+    }
+    function isPastLocked(c){
+      // Past date but still locked because preview=no and openDate in future? Actually "past locked" means openDate passed? not possible.
+      // We'll use "pastlock" for "openDate earlier but still locked" (never happens) OR "openDate in future but date is in past month view" (not needed).
+      return false;
+    }
+    function capsOnDate(iso){
+      return store.capsules.filter(c => c.openDateISO === iso).sort((a,b)=>b.updatedAt-a.updatedAt);
+    }
+    function capsInMonth(d){
+      const y=d.getFullYear(), m=d.getMonth();
+      return store.capsules
+        .filter(c=>{
+          const cd = parseISODate(c.openDateISO);
+          return cd.getFullYear()===y && cd.getMonth()===m;
+        })
+        .sort((a,b)=> parseISODate(a.openDateISO) - parseISODate(b.openDateISO) || (b.updatedAt-a.updatedAt));
+    }
+
+    // --- Render calendar ---
+    function render(){
+      monthLabelEl.textContent = fmtMonth(viewDate);
+      todayTagEl.style.display = (today().getFullYear()===viewDate.getFullYear() && today().getMonth()===viewDate.getMonth())
+        ? "inline-block" : "none";
+
+      renderGrid();
+      renderList();
+    }
+
+    function renderGrid(){
+      gridEl.innerHTML = "";
+      const first = startOfMonth(viewDate);
+      const last = endOfMonth(viewDate);
+      const leading = dayOfWeekMonFirst(first); // 0..6
+      const totalDays = last.getDate();
+
+      // previous month tail
+      const prevLast = new Date(viewDate.getFullYear(), viewDate.getMonth(), 0);
+      for(let i=leading-1;i>=0;i--){
+        const d = new Date(viewDate.getFullYear(), viewDate.getMonth()-1, prevLast.getDate()-i);
+        gridEl.appendChild(dayCell(d, true));
+      }
+      // this month
+      for(let day=1; day<=totalDays; day++){
+        const d = new Date(viewDate.getFullYear(), viewDate.getMonth(), day);
+        gridEl.appendChild(dayCell(d, false));
+      }
+      // next month head to fill 6 rows max (42)
+      while(gridEl.children.length < 42){
+        const idx = gridEl.children.length - (leading + totalDays);
+        const d = new Date(viewDate.getFullYear(), viewDate.getMonth()+1, idx+1);
+        gridEl.appendChild(dayCell(d, true));
+      }
+    }
+
+    function dayCell(d, muted){
+      const iso = toISODate(d);
+      const caps = capsOnDate(iso);
+      const el = document.createElement("div");
+      el.className = "day" + (muted ? " muted" : "") + (sameDay(d, today()) ? " today" : "");
+      el.innerHTML = `
+        <div class="num">${d.getDate()}</div>
+        <div class="capsDots"></div>
+      `;
+      const dots = el.querySelector(".capsDots");
+      if(caps.length){
+        // show up to 6 dots
+        caps.slice(0,6).forEach(c=>{
+          const dot = document.createElement("span");
+          dot.className = "dot " + (isOpen(c) ? "open" : "lock");
+          dot.title = (c.emoji || "💛") + " " + c.title;
+          dots.appendChild(dot);
+        });
+      }
+      el.addEventListener("click", ()=>{
+        selectedDay = d;
+        // If there are capsules on that day, show list + quick add; else open new
+        openDayView(d);
+      });
+      return el;
+    }
+
+    function renderList(){
+      const monthCaps = capsInMonth(viewDate);
+      panelTitleEl.textContent = `${fmtMonth(viewDate)}的胶囊（${monthCaps.length}）`;
+
+      if(!monthCaps.length){
+        listEl.innerHTML = `<div class="empty">这个月还没有胶囊。点日历某天，或者点“新建胶囊”开始写 💛</div>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      monthCaps.forEach(c=>{
+        const item = document.createElement("div");
+        item.className = "item";
+        const open = isOpen(c);
+
+        const badgeClass = open ? "open" : "lock";
+        const badgeText = open ? "已解锁" : "未到期";
+        const em = (c.emoji || "💛");
+
+        item.innerHTML = `
+          <div class="row">
+            <div>
+              <div class="itemTitle">${escapeHtml(em)} ${escapeHtml(c.title || "（无标题）")}</div>
+              <div class="meta">
+                <span>打开日：${escapeHtml(fmtDateCN(c.openDateISO))}</span>
+                ${c.tags ? `<span>标签：${escapeHtml(c.tags)}</span>` : ""}
+              </div>
+            </div>
+            <div class="badge ${badgeClass}">${badgeText}</div>
+          </div>
+          <div class="msg" style="${open ? "" : "filter: blur(6px); opacity:.7; user-select:none;"}">
+            ${escapeHtml(c.content || "（空）")}
+          </div>
+          <div class="actions">
+            <button class="btn-ghost" data-act="view">${open ? "打开" : (c.preview==="yes" ? "查看" : "仍锁住")}</button>
+            <button class="btn-ghost" data-act="edit">编辑</button>
+          </div>
+        `;
+
+        item.querySelector('[data-act="view"]').addEventListener("click", ()=>{
+          if(!open && c.preview!=="yes"){
+            toast("还没到解锁日哦 💛");
+            return;
+          }
+          // show a readable modal (reuse editor with disabled fields)
+          openReader(c);
+        });
+        item.querySelector('[data-act="edit"]').addEventListener("click", ()=> openEditor(c));
+        listEl.appendChild(item);
+      });
+    }
+
+    function openDayView(d){
+      const iso = toISODate(d);
+      const caps = capsOnDate(iso);
+      if(!caps.length){
+        openEditor({
+          id: null,
+          openDateISO: iso,
+          emoji: "💛",
+          title: "",
+          content: "",
+          tags: "",
+          preview: "no"
+        }, true);
+        return;
+      }
+      // If exists, show a small chooser: open the first unlocked else open editor for new.
+      const anyUnlocked = caps.find(c=>isOpen(c) || c.preview==="yes");
+      if(anyUnlocked){
+        openReader(anyUnlocked);
+      }else{
+        // locked: open list hint + option to create another
+        openEditor({
+          id: null,
+          openDateISO: iso,
+          emoji: "💛",
+          title: "",
+          content: "",
+          tags: "",
+          preview: "no"
+        }, true);
+        toast("这一天已有胶囊，但都还没到解锁日～你也可以再写一个 💛");
+      }
+    }
+
+    // --- Modal / Editor ---
+    function showSheet(){
+      backdrop.classList.add("show");
+      backdrop.setAttribute("aria-hidden","false");
+      document.body.style.overflow="hidden";
+    }
+    function hideSheet(){
+      backdrop.classList.remove("show");
+      backdrop.setAttribute("aria-hidden","true");
+      document.body.style.overflow="";
+      editingId = null;
+      btnDelete.style.display="none";
+      btnSave.textContent = "保存";
+      setEditorEnabled(true);
+    }
+    closeSheet.addEventListener("click", hideSheet);
+    backdrop.addEventListener("click", (e)=>{
+      if(e.target === backdrop) hideSheet();
+    });
+
+    function setEditorEnabled(enabled){
+      [inpOpenDate, inpEmoji, inpTitle, inpContent, inpPreview, inpTags].forEach(el=> el.disabled = !enabled);
+      btnSave.style.display = enabled ? "inline-block" : "none";
+      btnDelete.style.display = (enabled && editingId) ? "inline-block" : "none";
+    }
+
+    function openEditor(c, isNew=false){
+      sheetTitle.textContent = isNew ? "新建胶囊" : "编辑胶囊";
+      editingId = c.id || null;
+
+      inpOpenDate.value = c.openDateISO || toISODate(today());
+      inpEmoji.value = c.emoji || "💛";
+      inpTitle.value = c.title || "";
+      inpContent.value = c.content || "";
+      inpPreview.value = c.preview || "no";
+      inpTags.value = c.tags || "";
+
+      btnDelete.style.display = editingId ? "inline-block" : "none";
+      btnSave.textContent = "保存";
+      setEditorEnabled(true);
+      showSheet();
+    }
+
+    function openReader(c){
+      sheetTitle.textContent = "打开胶囊";
+      editingId = c.id;
+
+      inpOpenDate.value = c.openDateISO;
+      inpEmoji.value = c.emoji || "💛";
+      inpTitle.value = c.title || "";
+      inpContent.value = c.content || "";
+      inpPreview.value = c.preview || "no";
+      inpTags.value = c.tags || "";
+
+      // If locked and preview=no, block reading
+      if(!isOpen(c) && c.preview!=="yes"){
+        toast("还没到解锁日哦 💛");
+        return;
+      }
+
+      setEditorEnabled(false);
+      btnSave.style.display = "none";
+      btnDelete.style.display = "none";
+      showSheet();
+    }
+
+    btnSave.addEventListener("click", ()=>{
+      const data = {
+        openDateISO: inpOpenDate.value || toISODate(today()),
+        emoji: (inpEmoji.value || "💛").trim().slice(0,4),
+        title: (inpTitle.value || "").trim(),
+        content: (inpContent.value || "").trim(),
+        preview: inpPreview.value,
+        tags: (inpTags.value || "").trim()
+      };
+
+      if(!data.title && !data.content){
+        toast("至少写个标题或内容吧～💛");
+        return;
+      }
+
+      const now = Date.now();
+      if(editingId){
+        const idx = store.capsules.findIndex(x=>x.id===editingId);
+        if(idx>=0){
+          store.capsules[idx] = {...store.capsules[idx], ...data, updatedAt: now};
+        }
+      }else{
+        /** @type Capsule */
+        const cap = {
+          id: uid(),
+          ...data,
+          createdAt: now,
+          updatedAt: now
+        };
+        store.capsules.push(cap);
+      }
+      saveStore();
+      hideSheet();
+      render();
+      toast("保存好啦 💛");
+    });
+
+    btnDelete.addEventListener("click", ()=>{
+      if(!editingId) return;
+      const ok = confirm("确定删除这个胶囊吗？（不可恢复）");
+      if(!ok) return;
+      store.capsules = store.capsules.filter(c=>c.id!==editingId);
+      saveStore();
+      hideSheet();
+      render();
+      toast("已删除。");
+    });
+
+    // --- Controls ---
+    document.getElementById("prev").addEventListener("click", ()=>{
+      viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth()-1, 1);
+      render();
+    });
+    document.getElementById("next").addEventListener("click", ()=>{
+      viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth()+1, 1);
+      render();
+    });
+    document.getElementById("today").addEventListener("click", ()=>{
+      viewDate = new Date(today().getFullYear(), today().getMonth(), 1);
+      render();
+    });
+
+    btnNew.addEventListener("click", ()=>{
+      openEditor({
+        id: null,
+        openDateISO: toISODate(today()),
+        emoji: "💛",
+        title: "",
+        content: "",
+        tags: "",
+        preview: "no"
+      }, true);
+    });
+
+    // --- Export / Import ---
+    btnExport.addEventListener("click", ()=>{
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        capsules: store.capsules
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `time-capsules-${toISODate(today())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast("已导出备份文件 💛");
+    });
+
+    btnImport.addEventListener("click", ()=>{
+      fileInput.value = "";
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", async ()=>{
+      const file = fileInput.files?.[0];
+      if(!file) return;
+      try{
+        const text = await file.text();
+        const data = JSON.parse(text);
+        const caps = Array.isArray(data.capsules) ? data.capsules : Array.isArray(data) ? data : null;
+        if(!caps) throw new Error("格式不正确");
+        // merge by id
+        const map = new Map(store.capsules.map(c=>[c.id,c]));
+        for(const c of caps){
+          if(!c || !c.id) continue;
+          map.set(c.id, c);
+        }
+        store.capsules = Array.from(map.values());
+        saveStore();
+        render();
+        toast("导入成功 💛");
+      }catch(e){
+        toast("导入失败：请确认 JSON 文件格式正确。");
+      }
+    });
+
+    // --- Toast ---
+    let toastTimer = null;
+    function toast(msg){
+      clearTimeout(toastTimer);
+      let el = document.getElementById("toast");
+      if(!el){
+        el = document.createElement("div");
+        el.id = "toast";
+        el.style.position="fixed";
+        el.style.left="50%";
+        el.style.bottom="20px";
+        el.style.transform="translateX(-50%)";
+        el.style.background="rgba(0,0,0,.75)";
+        el.style.border="1px solid rgba(255,255,255,.12)";
+        el.style.color="white";
+        el.style.padding="10px 12px";
+        el.style.borderRadius="999px";
+        el.style.fontSize="13px";
+        el.style.zIndex="99";
+        el.style.maxWidth="86vw";
+        el.style.textAlign="center";
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.opacity="1";
+      toastTimer = setTimeout(()=>{ el.style.opacity="0"; }, 1800);
+    }
+
+    // --- Security: escape HTML ---
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    // Init
+    render();
+  </script>
+</body>
+</html>
